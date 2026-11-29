@@ -730,7 +730,7 @@ const iu=document.getElementById('iu'), ik=document.getElementById('ik');
 const store={get(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
 let live=false, ws=null, want=false, retryT=0, quietT=0;
 const WS_BASE=P.get('ws')||'wss://ws.eulerstream.com';
-const CLOSE={4005:'Yayın bitti.',4006:'Yayından veri gelmiyor.',4400:'Kullanıcı adı geçersiz.',4401:'API anahtarı geçersiz.',4403:'Bu anahtarın bu yayına izni yok.',4404:'Şu an canlı yayında değilsin. Yayını başlatınca kendiliğinden bağlanır.',4408:'Bağlantı zaman aşımına uğradı.',4429:'Çok fazla bağlantı açık. Diğer sekmeleri kapat.',4500:'TikTok bağlantıyı kapattı.',4555:'Bağlantı süresi doldu, yenileniyor.',4556:'TikTok yayın verisi alınamadı.',4557:'Yayın bilgisi alınamadı.'};
+const CLOSE={4005:'Yayın bitti.',4006:'Yayından veri gelmiyor.',4400:'Kullanıcı adı veya API anahtarı eksik ya da geçersiz.',4401:'API anahtarı geçersiz.',4403:'Bu anahtarın bu yayına izni yok.',4404:'Şu an canlı yayında değilsin. Yayını başlatınca kendiliğinden bağlanır.',4408:'Bağlantı zaman aşımına uğradı.',4429:'Çok fazla bağlantı açık. Diğer sekmeleri kapat.',4500:'TikTok bağlantıyı kapattı.',4555:'Bağlantı süresi doldu, yenileniyor.',4556:'TikTok yayın verisi alınamadı.',4557:'Yayın bilgisi alınamadı.'};
 const STOP=new Set([4400,4401,4403]);          // tekrar denemenin anlamı yok
 function status(t,ok){st.textContent=t;st.classList.remove('quiet');clearTimeout(quietT);if(ok)quietT=setTimeout(()=>st.classList.add('quiet'),5000);
   msgEl.textContent=t;msgEl.className=ok?'ok':'';}
@@ -772,7 +772,7 @@ let gotData=false;
 function connect(){
   clearTimeout(retryT); if(!want)return;
   const u=iu.value.trim().replace(/^@/,'').replace(/^https?:\/\/(www\.)?tiktok\.com\/@/,'').split(/[/?]/)[0], k=ik.value.trim();
-  if(!u){status('Kullanıcı adını yaz.');want=false;return;}
+  if(!u){status('Kullanıcı adını yaz.');want=false;return;}if(!k&&!P.get('ws')){status('Euler API anahtarını yaz.');want=false;return;}
   const q=new URLSearchParams({uniqueId:u}); if(k)q.set(k.split('.').length===3?'jwtKey':'apiKey',k);
   status('Bağlanıyor…'); gotData=false;
   try{ws=new WebSocket(WS_BASE+(WS_BASE.includes('?')?'&':'?')+q);}catch(e){status('Bağlantı kurulamadı.');return;}
