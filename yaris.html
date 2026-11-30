@@ -635,14 +635,15 @@ requestAnimationFrame(loop);
 /* ================= CANLI BAĞLANTI (telefon: doğrudan Euler Stream) ================= */
 const st=document.getElementById('st'), setupEl=document.getElementById('setup'), msgEl=document.getElementById('msg');
 const iu=document.getElementById('iu'), ik=document.getElementById('ik');
-const store={get(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+const store={get(k){let v='';try{v=localStorage.getItem(k)||'';}catch(e){} if(v)return v; const m=document.cookie.match(new RegExp('(?:^|; )'+k+'=([^;]*)')); return m?decodeURIComponent(m[1]):'';},
+  set(k,v){try{localStorage.setItem(k,v);}catch(e){} try{document.cookie=k+'='+encodeURIComponent(v)+'; max-age=31536000; path=/; SameSite=Lax';}catch(e){}}};
 let live=false, ws=null, want=false, retryT=0, quietT=0;
 const WS_BASE=P.get('ws')||'wss://ws.eulerstream.com';
 const CLOSE={4005:'Yayın bitti.',4006:'Yayından veri gelmiyor.',4400:'Kullanıcı adı geçersiz.',4401:'API anahtarı geçersiz.',4403:'Bu anahtarın bu yayına izni yok.',4404:'Şu an canlı yayında değilsin. Yayını başlatınca kendiliğinden bağlanır.',4408:'Bağlantı zaman aşımına uğradı.',4429:'Çok fazla bağlantı açık. Diğer sekmeleri kapat.',4500:'TikTok bağlantıyı kapattı.',4555:'Bağlantı süresi doldu, yenileniyor.',4556:'TikTok yayın verisi alınamadı.',4557:'Yayın bilgisi alınamadı.'};
 const STOP=new Set([4400,4401,4403]);
 function status(t,ok){st.textContent=t;st.classList.remove('quiet');clearTimeout(quietT);if(ok)quietT=setTimeout(()=>st.classList.add('quiet'),5000);
   msgEl.textContent=t;msgEl.className=ok?'ok':'';}
-function setLive(v){live=v;document.body.classList.toggle('live',v);if(v){if(auto)document.getElementById('bReset')?.click();setAuto(false);setupEl.classList.add('hide');}}
+function setLive(v){live=v;if(v){store.set('ks_user',iu.value.trim());store.set('ks_key',ik.value.trim());}document.body.classList.toggle('live',v);if(v){if(auto)document.getElementById('bReset')?.click();setAuto(false);setupEl.classList.add('hide');}}
 const uname=u=>u?(u.uniqueId||u.displayId||u.nickname||'izleyici'):'izleyici';
 const imgOf=im=>im?((im.url&&im.url[0])||(im.urlList&&im.urlList[0])||(im.url_list&&im.url_list[0])||''):'';
 const combo=new Map();
