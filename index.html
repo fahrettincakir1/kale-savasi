@@ -307,7 +307,7 @@ function buildBG(){
 
 /* ---------- ölçekleme ---------- */
 function fit(){
-  const s=Math.min(innerWidth/W,innerHeight/H);{const inf=document.getElementById('info'),rest=innerHeight-H*s;inf.style.display=rest>=44?'flex':'none';inf.style.height=rest+'px';}
+  const s=Math.min(innerWidth/W,innerHeight/H);{const inf=document.getElementById('info'),rest=innerHeight-H*s;inf.style.display='none';inf.style.height=rest+'px';}
   cv.style.width=W*s+'px';cv.style.height=H*s+'px';
   S=s*(devicePixelRatio||1);cv.width=Math.round(W*S);cv.height=Math.round(H*S);
   buildBG();
@@ -648,6 +648,29 @@ function drawMeteor(m){
 
 const FONT_T='"Cinzel",Georgia,serif';
 function panel(x,y,w,h,r=10){cx.fillStyle='rgba(18,14,10,.72)';cx.beginPath();cx.roundRect(x,y,w,h,r);cx.fill();cx.strokeStyle='rgba(232,198,106,.45)';cx.lineWidth=1;cx.stroke();}
+function LEGK(){return [['rose','2 asker'],['fingerheart','şövalye'],['doughnut','dev'],['confetti','meteor'],['galaxy','ejderha']].map(([k,t])=>[k,GIFT_DEFS.find(d=>d[0]===k)[2]+'+',t]);}
+function sideLegend(head,groups,foot,pre,pos){
+  cx.save();const x=8,w=160,pad=8;let h=pad;
+  if(head&&head.length)h+=head.length*17+4;
+  if(pre)h+=pre.h+4;
+  for(const g of groups){if(g.title)h+=19;for(const it of g.items)h+=it.length>2?28:24;h+=5;}
+  if(foot&&foot.length)h+=foot.length*15+2;
+  h+=pad-2;
+  const y=pos?(pos>0?pos:-pos-h):Math.round(H*.30);
+  panel(x,y,w,h,12);
+  let cy=y+pad;cx.textAlign='left';cx.textBaseline='middle';
+  if(head&&head.length){cx.font='700 13px system-ui';cx.fillStyle='#fff';for(const l of head){cx.fillText(l,x+pad,cy+8);cy+=17;}cy+=4;}
+  if(pre){pre.draw(x+pad,cy);cy+=pre.h+4;}
+  for(const g of groups){
+    if(g.title){cx.font='700 12.5px system-ui';cx.fillStyle=g.col||'#ffe27a';cx.fillText(g.title,x+pad,cy+8);cy+=19;}
+    for(const it of g.items){const two=it.length>2,rh=two?28:24;const im=legendImg(it[0]);if(im)cx.drawImage(im,x+pad,cy+(rh-22)/2,22,22);
+      if(two){cx.font='700 11.5px system-ui';cx.fillStyle='#ffe27a';cx.fillText(it[1],x+pad+28,cy+9);cx.font='600 10.5px system-ui';cx.fillStyle='#e6e0d0';cx.fillText(it[2],x+pad+28,cy+21);}
+      else{cx.font='600 12px system-ui';cx.fillStyle='#fff';cx.fillText(it[1],x+pad+28,cy+rh/2);}
+      cy+=rh;}
+    cy+=5;}
+  if(foot&&foot.length){cx.font='600 11px system-ui';cx.fillStyle='#cfc6b0';for(const l of foot){cx.fillText(l,x+pad,cy+7);cy+=15;}}
+  cx.restore();
+}
 function strokeText(t,x,y,col,lw=4){cx.lineJoin='round';cx.strokeStyle='rgba(0,0,0,.85)';cx.lineWidth=lw;cx.strokeText(t,x,y);cx.fillStyle=col;cx.fillText(t,x,y);}
 
 function draw(time){
@@ -702,15 +725,7 @@ function drawHud(){
     cx.font=(f.big?'700 12.5px':'500 12px')+' system-ui';const ic=f.img?20:0,w=cx.measureText(f.txt).width+18+ic;panel(W-w-8,266+i*25,w,21,10);
     if(ic)cx.drawImage(f.img(),W-w-3,267+i*25,19,19);cx.fillStyle=f.col;cx.fillText(f.txt,W-w+1+ic,277+i*25);});
   cx.globalAlpha=1;cx.textAlign='center';
-  panel(10,H-86,W-20,80,14);
-  cx.font=`700 15px ${FONT_T}`;cx.fillStyle='#fff';
-  cx.fillText('Yoruma 1 yaz = KIRMIZI  ·  2 yaz = MAVİ',W/2,H-69);
-  const LEG=[['rose','2 asker'],['fingerheart','şövalye'],['doughnut','dev'],['confetti','meteor'],['galaxy','ejderha']];
-  cx.textAlign='left';cx.font='700 11.5px system-ui';
-  LEG.forEach(([k,txt],i)=>{const x=18+i*102,y=H-42;cx.drawImage(legendImg(k),x,y-12,24,24);
-    const coin=GIFT_DEFS.find(d=>d[0]===k)[2];cx.fillStyle='#ffe27a';cx.fillText(coin+'+',x+26,y-5);cx.fillStyle='#e9dcc0';cx.fillText(txt,x+26,y+8);});
-  cx.textAlign='center';cx.font='600 11.5px system-ui';cx.fillStyle='#e9dcc0';
-  cx.fillText('❤️ beğeni = asker  ·  ➕ takip = kalkan  ·  🔁 paylaş = onarım',W/2,H-16);
+  sideLegend(['1 yaz = KIRMIZI','2 yaz = MAVİ'],[{items:LEGK()}],['❤️ beğeni = asker','➕ takip = kalkan','🔁 paylaş = onarım'],null,Math.round(H*.415));
   if(roundOver){
     const g=cx.createLinearGradient(0,H/2-120,0,H/2+120);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.25,'rgba(0,0,0,.8)');g.addColorStop(.75,'rgba(0,0,0,.8)');g.addColorStop(1,'rgba(0,0,0,0)');
     cx.fillStyle=g;cx.fillRect(0,H/2-120,W,240);
