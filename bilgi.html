@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bilgi Yarışması — Telefon Yayını</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#060914;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas{display:block;touch-action:manipulation}
+  #panel{position:fixed;left:0;right:0;bottom:0;background:rgba(10,12,20,.95);border-top:1px solid #2a2f45;padding:8px;display:none;z-index:5;max-height:52vh;overflow:auto}
+  #panel.open{display:block}
+  #panel h4{margin:4px 0 6px;font-size:12px;color:#9aa3c7;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+  .row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+  button{font:600 12px system-ui;padding:9px 4px;border-radius:8px;border:0;color:#fff;cursor:pointer;background:#3a3f57}
+  .ans button{font:800 18px system-ui;padding:12px 0}
+  #tog{position:fixed;right:10px;top:46px;z-index:6;width:52px;height:52px;border-radius:50%;border:0;background:#ff3b5c;box-shadow:0 4px 16px #ff3b5c88;color:#fff;font-size:20px}
+  body.obs #tog,body.obs #st{display:none}
+  #st{position:fixed;left:10px;bottom:calc(50% - min(100vw*16/9,100vh)/2 + min(100vw/540,100vh/960)*100);background:rgba(0,0,0,.45);padding:3px 8px;border-radius:10px;font:600 11px system-ui;color:#cfd6f5;z-index:6}
+
+  /* ---- telefon sürümü ---- */
+  body.live #tog{display:none}
+  #st{transition:opacity .6s}
+  body.live #st.quiet{opacity:0}
+  #setup{position:fixed;inset:0;z-index:20;background:rgba(12,9,6,.94);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;overflow:auto;font-family:system-ui}
+  #setup.hide{display:none}
+  #card{width:100%;max-width:380px;color:#fff}
+  #card h1{font:900 26px system-ui;color:#ffd35a;margin:0 0 2px;text-align:center}
+  #card p.sub{margin:0 0 16px;text-align:center;color:#bdb3a0;font:500 13px system-ui}
+  #card label{display:block;font:600 12px system-ui;color:#bdb3a0;margin:10px 0 4px}
+  #card input{width:100%;box-sizing:border-box;padding:13px 12px;border-radius:10px;border:1px solid #4a4032;background:#1d1710;color:#fff;font:600 16px system-ui;-webkit-user-select:text;user-select:text}
+  #card input:focus{outline:2px solid #ffd35a}
+  #card button{width:100%;padding:14px;border-radius:10px;border:0;font:800 16px system-ui;color:#1a1208;background:#ffd35a;margin-top:14px}
+  #card button.sec{background:#2c251b;color:#e9dfc9;font-weight:600;margin-top:8px}
+  #msg{min-height:20px;margin-top:12px;font:600 13px system-ui;color:#ffb3a8;text-align:center}
+  #msg.ok{color:#9dffb8}
+  #card ol{margin:16px 0 0;padding-left:20px;color:#bdb3a0;font:500 12.5px/1.5 system-ui}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="540" height="960"></canvas></div>
+<div id="setup"><div id="card">
+  <h1>Bilgi Yarışması</h1><p class="sub">Telefon yayını sürümü · Yoruma A B C D yaz · hediyeler joker</p>
+  <label for="iu">TikTok kullanıcı adın</label>
+  <input id="iu" placeholder="@kullaniciadi" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <label for="ik">Euler Stream API anahtarı</label>
+  <input id="ik" placeholder="euler_..." autocomplete="off" autocapitalize="none" spellcheck="false">
+  <button id="bGo">Yayına bağlan</button>
+  <button id="bDemo" class="sec">Demo izle (sahte izleyici)</button>
+  <button id="bPanel" class="sec">Test düğmeleri</button>
+  <div id="msg" role="status"></div>
+  <ol><li>TikTok'ta canlıyı "Mobil oyun" ile başlat.</li><li>Bu sayfaya dön, bilgileri yazıp bağlan.</li><li>Ayarlara dönmek için ekrana 1 saniye basılı tut.</li></ol>
+</div></div>
+<div id="st">Demo modu</div>
+<button id="tog" title="Test paneli">🎮</button>
+<div id="panel">
+  <h4>Cevabın (sen bir izleyici gibi oynarsın)</h4>
+  <div class="row ans">
+    <button data-a="0" style="background:#e5484d">A</button><button data-a="1" style="background:#3b82f6">B</button>
+    <button data-a="2" style="background:#f59e0b">C</button><button data-a="3" style="background:#22a565">D</button>
+  </div>
+  <h4>Joker (hediye) gönder</h4>
+  <div class="row">
+    <button data-d="1" data-n="Gül">Gül · kalkan</button>
+    <button data-d="5" data-n="Parmak Kalp">Kalp · ×2</button>
+    <button data-d="30" data-n="Donut">Donut · 50:50</button>
+    <button data-d="100" data-n="Konfeti">Konfeti · +süre</button>
+  </div>
+  <div class="row">
+    <button data-d="1000" data-n="Galaksi">Galaksi · altın</button>
+    <button id="bLike">❤️ 100 beğeni</button>
+    <button id="bFollow">➕ Takip</button>
+    <button id="bShare">🔁 Paylaş</button>
+  </div>
+  <div class="row">
+    <button id="bSkip">⏭ Soruyu geç</button>
+    <button id="bReset">🔄 Yeni tur</button>
+    <button id="bAuto">🤖 Oto: AÇIK</button>
+    <button id="bClose">✕ Kapat</button>
+  </div>
+</div>
+<script>
+/* ================== AYARLAR ================== */
+const CFG = {
+  answerSec: 22,        // cevap süresi. TikTok yayını birkaç saniye gecikmeli gider; çok kısaltma.
+  revealSec: 7,         // doğru cevabın gösterildiği süre
+  introSec: 2.5,        // soru öncesi kategori ekranı
+  perRound: 10,         // bir turdaki soru sayısı
+  boardSec: 14,         // tur sonu kürsü süresi
+  likeGoal: 300,        // izleyiciler toplam bu kadar beğeni atınca sıradaki soru ×2 puan
+  wsPort: 8787,
+};
+// SORU BANKASI — biçim: [kategori, soru, DOĞRU cevap, yanlış, yanlış, yanlış]
+// Kendi sorularını aynı biçimde listenin sonuna ekleyebilirsin. Şıklar her soruda karıştırılır.
+const SORULAR=[
+// ---- Tarih ----
+['Tarih','İstanbul hangi yıl fethedildi?','1453','1071','1299','1517'],
+['Tarih','Türkiye Cumhuriyeti hangi yıl ilan edildi?','1923','1919','1920','1938'],
+['Tarih','Malazgirt Meydan Muharebesi hangi yıl yapıldı?','1071','1176','1243','1402'],
+['Tarih','İstanbul\'u fetheden Osmanlı padişahı kimdir?','Fatih Sultan Mehmet','Yavuz Sultan Selim','Kanuni Sultan Süleyman','II. Murad'],
+['Tarih','Osmanlı Devleti\'nin kurucusu kimdir?','Osman Gazi','Orhan Gazi','Ertuğrul Gazi','I. Murad'],
+['Tarih','Türkiye Büyük Millet Meclisi hangi yıl açıldı?','1920','1919','1921','1923'],
+['Tarih','Mustafa Kemal Samsun\'a hangi tarihte çıktı?','19 Mayıs 1919','23 Nisan 1920','30 Ağustos 1922','29 Ekim 1923'],
+['Tarih','Kurtuluş Savaşı\'ndan sonra imzalanan barış antlaşması hangisidir?','Lozan','Sevr','Paris','Berlin'],
+['Tarih','Çanakkale Zaferi hangi yıl kazanıldı?','1915','1912','1918','1922'],
+['Tarih','Mısır\'ı Osmanlı topraklarına katan padişah kimdir?','Yavuz Sultan Selim','Kanuni Sultan Süleyman','Fatih Sultan Mehmet','II. Bayezid'],
+['Tarih','Avrupalıların "Muhteşem" dediği Osmanlı padişahı kimdir?','Kanuni Sultan Süleyman','Fatih Sultan Mehmet','IV. Murad','II. Abdülhamid'],
+['Tarih','Büyük Selçuklu Devleti\'nin ilk sultanı kimdir?','Tuğrul Bey','Alparslan','Melikşah','Sultan Sencer'],
+['Tarih','1492\'de Amerika kıtasına ulaşan denizci kimdir?','Kristof Kolomb','Macellan','Vasco da Gama','Amerigo Vespucci'],
+['Tarih','Fransız İhtilali hangi yıl başladı?','1789','1776','1812','1848'],
+['Tarih','II. Dünya Savaşı hangi yıl sona erdi?','1945','1939','1943','1950'],
+['Tarih','I. Dünya Savaşı hangi yıl başladı?','1914','1908','1918','1923'],
+['Tarih','Berlin Duvarı hangi yıl yıkıldı?','1989','1979','1985','1991'],
+['Tarih','Ay\'a ilk ayak basan insan kimdir?','Neil Armstrong','Buzz Aldrin','Yuri Gagarin','Michael Collins'],
+['Tarih','Uzaya çıkan ilk insan kimdir?','Yuri Gagarin','Neil Armstrong','Alan Shepard','John Glenn'],
+['Tarih','Matbaayı Osmanlı\'da ilk kuran Müslüman kimdir?','İbrahim Müteferrika','Evliya Çelebi','Katip Çelebi','Piri Reis'],
+['Tarih','Türk kadınları milletvekili seçme ve seçilme hakkını hangi yıl kazandı?','1934','1923','1930','1946'],
+['Tarih','Harf Devrimi hangi yıl yapıldı?','1928','1924','1926','1934'],
+['Tarih','Soyadı Kanunu hangi yıl çıkarıldı?','1934','1925','1928','1938'],
+['Tarih','Ünlü dünya haritasını çizen Osmanlı denizcisi kimdir?','Piri Reis','Barbaros Hayrettin Paşa','Turgut Reis','Seydi Ali Reis'],
+['Tarih','Preveze Deniz Savaşı\'nı kazanan Osmanlı amirali kimdir?','Barbaros Hayrettin Paşa','Piri Reis','Kılıç Ali Paşa','Turgut Reis'],
+['Tarih','Roma İmparatorluğu\'nun ilk imparatoru kimdir?','Augustus','Julius Caesar','Nero','Trajan'],
+['Tarih','Orhun (Göktürk) Yazıtları bugün hangi ülkededir?','Moğolistan','Kazakistan','Çin','Özbekistan'],
+['Tarih','Asya Hun İmparatorluğu\'nun en ünlü hükümdarı kimdir?','Mete Han','Attila','Bilge Kağan','Cengiz Han'],
+['Tarih','Avrupa Hun İmparatorluğu\'nun ünlü hükümdarı kimdir?','Attila','Mete Han','Timur','Alparslan'],
+['Tarih','"Seyahatname" adlı eserin yazarı kimdir?','Evliya Çelebi','Katip Çelebi','Naima','Piri Reis'],
+['Tarih','Mimar Sinan\'ın "ustalık eserim" dediği cami hangisidir?','Selimiye Camii','Süleymaniye Camii','Şehzade Camii','Sultanahmet Camii'],
+['Tarih','Titanik hangi yıl battı?','1912','1905','1918','1923'],
+['Tarih','En uzun süre tahtta kalan Osmanlı padişahı kimdir?','Kanuni Sultan Süleyman','II. Abdülhamid','Fatih Sultan Mehmet','IV. Mehmed'],
+['Tarih','Antik dünyanın yedi harikasından günümüze ulaşan tek yapı hangisidir?','Keops Piramidi','Babil\'in Asma Bahçeleri','Rodos Heykeli','İskenderiye Feneri'],
+// ---- Coğrafya ----
+['Coğrafya','Türkiye\'nin en yüksek dağı hangisidir?','Ağrı Dağı','Erciyes Dağı','Uludağ','Kaçkar Dağı'],
+['Coğrafya','Türkiye\'nin en büyük gölü hangisidir?','Van Gölü','Tuz Gölü','Beyşehir Gölü','Eğirdir Gölü'],
+['Coğrafya','Tamamı Türkiye sınırları içinde olan en uzun nehir hangisidir?','Kızılırmak','Sakarya','Yeşilırmak','Büyük Menderes'],
+['Coğrafya','Türkiye\'nin yüzölçümü en büyük ili hangisidir?','Konya','Ankara','Sivas','Erzurum'],
+['Coğrafya','Dünyanın en büyük okyanusu hangisidir?','Büyük Okyanus (Pasifik)','Atlas Okyanusu','Hint Okyanusu','Arktik Okyanusu'],
+['Coğrafya','Dünyanın en yüksek dağı hangisidir?','Everest','K2','Kilimanjaro','Mont Blanc'],
+['Coğrafya','Japonya\'nın başkenti neresidir?','Tokyo','Kyoto','Osaka','Seul'],
+['Coğrafya','Avustralya\'nın başkenti neresidir?','Kanberra','Sidney','Melbourne','Perth'],
+['Coğrafya','Kanada\'nın başkenti neresidir?','Ottawa','Toronto','Vancouver','Montreal'],
+['Coğrafya','Brezilya\'nın başkenti neresidir?','Brasília','Rio de Janeiro','São Paulo','Salvador'],
+['Coğrafya','Hollanda\'nın başkenti neresidir?','Amsterdam','Rotterdam','Lahey','Utrecht'],
+['Coğrafya','Dünyanın en büyük sıcak çölü hangisidir?','Sahra','Gobi','Kalahari','Atacama'],
+['Coğrafya','Yüzölçümü en büyük ülke hangisidir?','Rusya','Kanada','Çin','ABD'],
+['Coğrafya','Nüfusu en kalabalık kıta hangisidir?','Asya','Afrika','Avrupa','Güney Amerika'],
+['Coğrafya','Peribacalarıyla ünlü Göreme hangi ilimizdedir?','Nevşehir','Kayseri','Konya','Niğde'],
+['Coğrafya','Pamukkale travertenleri hangi ilimizdedir?','Denizli','Aydın','Muğla','Burdur'],
+['Coğrafya','Efes Antik Kenti hangi ilimizdedir?','İzmir','Aydın','Muğla','Manisa'],
+['Coğrafya','Dev heykelleriyle ünlü Nemrut Dağı hangi ilimizdedir?','Adıyaman','Malatya','Şanlıurfa','Diyarbakır'],
+['Coğrafya','Sümela Manastırı hangi ilimizdedir?','Trabzon','Rize','Giresun','Artvin'],
+['Coğrafya','Türkiye\'de kaç il vardır?','81','67','77','85'],
+['Coğrafya','Türkiye kaç coğrafi bölgeye ayrılır?','7','5','6','8'],
+['Coğrafya','İstanbul Boğazı hangi iki denizi birbirine bağlar?','Karadeniz ile Marmara','Marmara ile Ege','Karadeniz ile Ege','Ege ile Akdeniz'],
+['Coğrafya','Çanakkale Boğazı hangi iki denizi birbirine bağlar?','Marmara ile Ege','Karadeniz ile Marmara','Ege ile Akdeniz','Karadeniz ile Ege'],
+['Coğrafya','Göbeklitepe hangi ilimizdedir?','Şanlıurfa','Mardin','Gaziantep','Diyarbakır'],
+['Coğrafya','Yüzölçümü en küçük ülke hangisidir?','Vatikan','Monako','San Marino','Malta'],
+['Coğrafya','Truva Antik Kenti hangi ilimizdedir?','Çanakkale','Balıkesir','İzmir','Bursa'],
+['Coğrafya','Türkiye\'nin en doğusundaki il hangisidir?','Iğdır','Hakkâri','Van','Kars'],
+['Coğrafya','Türkiye\'nin en kuzey ucu hangi ilimizdedir?','Sinop','Kırklareli','Artvin','Samsun'],
+['Coğrafya','Tuz Gölü hangi coğrafi bölgemizdedir?','İç Anadolu','Ege','Akdeniz','Doğu Anadolu'],
+['Coğrafya','Eyfel Kulesi hangi şehirdedir?','Paris','Londra','Roma','Brüksel'],
+['Coğrafya','Türkiye\'nin uluslararası telefon kodu kaçtır?','+90','+49','+31','+44'],
+// ---- Spor ----
+['Spor','Türkiye 2002 Dünya Kupası\'nı kaçıncı sırada tamamladı?','Üçüncü','İkinci','Dördüncü','Beşinci'],
+['Spor','Galatasaray UEFA Kupası\'nı hangi yıl kazandı?','2000','1996','1989','2002'],
+['Spor','2002 Dünya Kupası\'nı hangi ülke kazandı?','Brezilya','Almanya','Fransa','İtalya'],
+['Spor','İlk FIFA Dünya Kupası 1930\'da hangi ülkede düzenlendi?','Uruguay','Brezilya','İtalya','İngiltere'],
+['Spor','Futbolda bir takım sahaya kaç oyuncuyla çıkar?','11','9','10','12'],
+['Spor','Hakan Şükür, Dünya Kupası tarihinin en hızlı golünü hangi takıma attı?','Güney Kore','Japonya','Senegal','Brezilya'],
+['Spor','2022 Dünya Kupası\'nı hangi ülke kazandı?','Arjantin','Fransa','Hırvatistan','Brezilya'],
+['Spor','2022 Dünya Kupası hangi ülkede düzenlendi?','Katar','Rusya','Brezilya','Güney Afrika'],
+['Spor','2014 Dünya Kupası\'nı hangi ülke kazandı?','Almanya','Arjantin','Brezilya','İspanya'],
+['Spor','Olimpiyat bayrağında kaç halka vardır?','5','4','6','7'],
+['Spor','Basketbolda bir takım sahada kaç oyuncuyla oynar?','5','6','7','4'],
+['Spor','Voleybolda bir takım sahada kaç oyuncuyla oynar?','6','5','7','8'],
+['Spor','"Cep Herkülü" lakaplı Naim Süleymanoğlu hangi sporu yapıyordu?','Halter','Güreş','Boks','Judo'],
+['Spor','Wimbledon tenis turnuvası hangi ülkede oynanır?','İngiltere','Fransa','ABD','Avustralya'],
+['Spor','Fenerbahçe Spor Kulübü hangi yıl kuruldu?','1907','1903','1905','1910'],
+['Spor','Galatasaray Spor Kulübü hangi yıl kuruldu?','1905','1903','1907','1911'],
+['Spor','Beşiktaş Jimnastik Kulübü hangi yıl kuruldu?','1903','1905','1907','1899'],
+['Spor','Maraton koşusu yaklaşık kaç kilometredir?','42','21','36','50'],
+['Spor','Türkiye, EURO 2008\'de hangi tura kadar yükseldi?','Yarı final','Çeyrek final','Final','Son 16'],
+['Spor','Modern Olimpiyat Oyunları\'nın ilki 1896\'da hangi şehirde yapıldı?','Atina','Paris','Londra','Roma'],
+['Spor','Sprinter Usain Bolt hangi ülkenin sporcusudur?','Jamaika','ABD','Kenya','Küba'],
+['Spor','Satrançta her oyuncu oyuna kaç taşla başlar?','16','12','18','20'],
+['Spor','Tarihi Kırkpınar Yağlı Güreşleri hangi ilimizde yapılır?','Edirne','Kırklareli','Tekirdağ','Bursa'],
+['Spor','Türkiye Kadın Voleybol Millî Takımı\'nın lakabı nedir?','Filenin Sultanları','Potanın Perileri','Ay-Yıldızlılar','Bizim Kızlar'],
+['Spor','Türkiye Erkek Basketbol Millî Takımı\'nın lakabı nedir?','12 Dev Adam','Bizim Çocuklar','Filenin Efeleri','Potanın Kralları'],
+['Spor','Tavla kaç zarla oynanır?','2','1','3','4'],
+// ---- Bilim ----
+['Bilim','Suyun kimyasal formülü nedir?','H₂O','CO₂','O₂','NaCl'],
+['Bilim','Güneş sistemindeki en büyük gezegen hangisidir?','Jüpiter','Satürn','Neptün','Dünya'],
+['Bilim','Güneş\'e en yakın gezegen hangisidir?','Merkür','Venüs','Mars','Dünya'],
+['Bilim','"Kızıl Gezegen" olarak bilinen gezegen hangisidir?','Mars','Venüs','Jüpiter','Merkür'],
+['Bilim','Halkalarıyla ünlü gezegen hangisidir?','Satürn','Mars','Venüs','Merkür'],
+['Bilim','İnsan vücudunun en büyük organı hangisidir?','Deri','Karaciğer','Akciğer','Kalp'],
+['Bilim','Yetişkin bir insanda kaç kemik bulunur?','206','186','226','306'],
+['Bilim','Işığın boşluktaki hızı saniyede yaklaşık kaç kilometredir?','300.000','30.000','150.000','1.000.000'],
+['Bilim','Altının kimyasal simgesi nedir?','Au','Ag','Al','Fe'],
+['Bilim','Demirin kimyasal simgesi nedir?','Fe','De','Cu','Zn'],
+['Bilim','Evrensel kütle çekim yasasını ortaya koyan bilim insanı kimdir?','Isaac Newton','Albert Einstein','Galileo Galilei','Nikola Tesla'],
+['Bilim','Görelilik kuramını geliştiren bilim insanı kimdir?','Albert Einstein','Isaac Newton','Niels Bohr','Stephen Hawking'],
+['Bilim','Telefonun mucidi olarak bilinen kişi kimdir?','Alexander Graham Bell','Thomas Edison','Nikola Tesla','Guglielmo Marconi'],
+['Bilim','Bitkilerin güneş ışığıyla besin üretmesine ne ad verilir?','Fotosentez','Solunum','Fermantasyon','Buharlaşma'],
+['Bilim','Havada en çok bulunan gaz hangisidir?','Azot','Oksijen','Karbondioksit','Argon'],
+['Bilim','Kana kırmızı rengini veren madde hangisidir?','Hemoglobin','Klorofil','Melanin','Keratin'],
+['Bilim','Su, deniz seviyesinde kaç santigrat derecede kaynar?','100','90','110','120'],
+['Bilim','Ses şiddetini ölçmekte kullanılan birim hangisidir?','Desibel','Hertz','Watt','Volt'],
+['Bilim','Elektrik akımının birimi hangisidir?','Amper','Volt','Ohm','Watt'],
+['Bilim','Doğada bulunan en sert madde hangisidir?','Elmas','Demir','Granit','Kuvars'],
+['Bilim','Penisilini keşfeden bilim insanı kimdir?','Alexander Fleming','Louis Pasteur','Marie Curie','Robert Koch'],
+['Bilim','İki farklı bilim dalında Nobel Ödülü kazanan ilk kişi kimdir?','Marie Curie','Albert Einstein','Niels Bohr','Max Planck'],
+['Bilim','Aziz Sancar Nobel Ödülü\'nü hangi dalda kazandı?','Kimya','Fizik','Tıp','Edebiyat'],
+['Bilim','Bilgisayarda en küçük veri birimi hangisidir?','Bit','Bayt','Piksel','Hertz'],
+['Bilim','1 bayt kaç bitten oluşur?','8','4','16','10'],
+['Bilim','World Wide Web\'i (www) icat eden kişi kimdir?','Tim Berners-Lee','Bill Gates','Steve Jobs','Linus Torvalds'],
+['Bilim','İnsan kalbi kaç odacıktan oluşur?','4','2','3','5'],
+['Bilim','Gökkuşağında kaç renk vardır?','7','5','6','9'],
+['Bilim','Pi sayısının yaklaşık değeri kaçtır?','3,14','2,71','1,61','4,13'],
+['Bilim','Dünya, Güneş çevresindeki bir turunu yaklaşık kaç günde tamamlar?','365','30','180','720'],
+// ---- Hayvanlar ----
+['Hayvanlar','Aşağıdakilerden hangisi memeli değildir?','Penguen','Yunus','Yarasa','Balina'],
+['Hayvanlar','Karada yaşayan en hızlı hayvan hangisidir?','Çita','Aslan','Ceylan','At'],
+['Hayvanlar','Dünyanın en büyük hayvanı hangisidir?','Mavi balina','Afrika fili','Zürafa','Beyaz köpekbalığı'],
+['Hayvanlar','Bir örümceğin kaç bacağı vardır?','8','6','10','12'],
+['Hayvanlar','Develerin hörgücünde ne depolanır?','Yağ','Su','Hava','Kas'],
+['Hayvanlar','Bir atın yaşı geleneksel olarak nesine bakılarak anlaşılır?','Dişlerine','Tırnaklarına','Yelesine','Kuyruğuna'],
+['Hayvanlar','Dünyanın en uzun boylu hayvanı hangisidir?','Zürafa','Fil','Deve','Devekuşu'],
+['Hayvanlar','Hangi kuş uçamaz?','Devekuşu','Kartal','Leylek','Martı'],
+// ---- Edebiyat ve Sanat ----
+['Sanat','"Mona Lisa" tablosunun ressamı kimdir?','Leonardo da Vinci','Michelangelo','Pablo Picasso','Vincent van Gogh'],
+['Sanat','İstiklal Marşı\'nın şairi kimdir?','Mehmet Akif Ersoy','Namık Kemal','Yahya Kemal Beyatlı','Ziya Gökalp'],
+['Sanat','İstiklal Marşı\'nı kim bestelemiştir?','Osman Zeki Üngör','Itri','Dede Efendi','Muammer Sun'],
+['Sanat','"Sefiller" romanının yazarı kimdir?','Victor Hugo','Balzac','Tolstoy','Dostoyevski'],
+['Sanat','"Suç ve Ceza" romanının yazarı kimdir?','Dostoyevski','Tolstoy','Gogol','Çehov'],
+['Sanat','"Romeo ve Juliet" oyununun yazarı kimdir?','William Shakespeare','Molière','Goethe','Charles Dickens'],
+['Sanat','"Çalıkuşu" romanının yazarı kimdir?','Reşat Nuri Güntekin','Halide Edib Adıvar','Yakup Kadri Karaosmanoğlu','Peyami Safa'],
+['Sanat','"İnce Memed" romanının yazarı kimdir?','Yaşar Kemal','Orhan Kemal','Kemal Tahir','Sabahattin Ali'],
+['Sanat','"Kürk Mantolu Madonna" romanının yazarı kimdir?','Sabahattin Ali','Sait Faik Abasıyanık','Orhan Pamuk','Oğuz Atay'],
+['Sanat','"Saatleri Ayarlama Enstitüsü" romanının yazarı kimdir?','Ahmet Hamdi Tanpınar','Oğuz Atay','Yusuf Atılgan','Peyami Safa'],
+['Sanat','"Nutuk" adlı eserin yazarı kimdir?','Mustafa Kemal Atatürk','İsmet İnönü','Falih Rıfkı Atay','Kazım Karabekir'],
+['Sanat','"Küçük Prens" kitabının yazarı kimdir?','Antoine de Saint-Exupéry','Jules Verne','Lewis Carroll','Roald Dahl'],
+['Sanat','"Yıldızlı Gece" tablosunun ressamı kimdir?','Vincent van Gogh','Claude Monet','Salvador Dalí','Rembrandt'],
+['Sanat','Sistine Şapeli\'nin tavan fresklerini kim yapmıştır?','Michelangelo','Leonardo da Vinci','Raffaello','Donatello'],
+['Sanat','"Ay Işığı Sonatı"nın bestecisi kimdir?','Beethoven','Mozart','Bach','Chopin'],
+['Sanat','"Hababam Sınıfı" romanının yazarı kimdir?','Rıfat Ilgaz','Aziz Nesin','Muzaffer İzgü','Kemal Tahir'],
+['Sanat','Orhan Pamuk Nobel Ödülü\'nü hangi dalda kazandı?','Edebiyat','Barış','Kimya','Fizik'],
+['Sanat','2003\'te Eurovision Şarkı Yarışması\'nı Türkiye adına kim kazandı?','Sertab Erener','Tarkan','Sezen Aksu','Ajda Pekkan'],
+// ---- Genel Kültür ----
+['Genel Kültür','Nasreddin Hoca\'nın türbesi hangi ilçemizdedir?','Akşehir','Sivrihisar','Beypazarı','Bolvadin'],
+['Genel Kültür','Mevlâna\'nın türbesi hangi şehrimizdedir?','Konya','Kayseri','Bursa','Sivas'],
+['Genel Kültür','Anıtkabir hangi şehrimizdedir?','Ankara','İstanbul','Samsun','İzmir'],
+['Genel Kültür','Bir düzinede kaç adet bulunur?','12','10','6','24'],
+['Genel Kültür','Satranç tahtasında kaç kare vardır?','64','36','81','100'],
+['Genel Kültür','Bir asır kaç yıldır?','100','10','50','1000'],
+['Genel Kültür','Artık yıllarda şubat ayı kaç gün çeker?','29','28','30','31'],
+['Genel Kültür','Ana dili olarak en çok konuşulan dil hangisidir?','Mandarin Çincesi','İngilizce','İspanyolca','Hintçe'],
+['Genel Kültür','Japonya\'nın para birimi nedir?','Yen','Yuan','Won','Rupi'],
+['Genel Kültür','Birleşik Krallık\'ın para birimi nedir?','Sterlin','Euro','Dolar','Frank'],
+['Genel Kültür','Türkiye\'nin internet alan adı uzantısı hangisidir?','.tr','.tk','.tu','.te'],
+['Genel Kültür','Bir yılda kaç hafta vardır?','52','48','50','54'],
+['Genel Kültür','Büyük Piramit hangi ülkededir?','Mısır','Meksika','Sudan','Irak'],
+// ---- Lezzetler ----
+['Lezzetler','Baklavasıyla ünlü ilimiz hangisidir?','Gaziantep','Şanlıurfa','Hatay','Adana'],
+['Lezzetler','Kayısısıyla ünlü ilimiz hangisidir?','Malatya','Elazığ','Erzincan','Isparta'],
+['Lezzetler','Çay üretimiyle ünlü ilimiz hangisidir?','Rize','Trabzon','Artvin','Ordu'],
+['Lezzetler','Leblebisiyle ünlü ilimiz hangisidir?','Çorum','Tokat','Amasya','Yozgat'],
+['Lezzetler','İskender kebap hangi şehrimizle özdeşleşmiştir?','Bursa','Adana','Konya','Eskişehir'],
+['Lezzetler','Cağ kebabı hangi ilimizin yöresel lezzetidir?','Erzurum','Kars','Van','Erzincan'],
+['Lezzetler','Mantısıyla ünlü ilimiz hangisidir?','Kayseri','Sivas','Niğde','Kırşehir'],
+['Lezzetler','Künefesiyle ünlü ilimiz hangisidir?','Hatay','Mersin','Kilis','Mardin'],
+['Lezzetler','Etli ekmek hangi şehrimizin meşhur yemeğidir?','Konya','Kayseri','Ankara','Afyonkarahisar'],
+];
+
+/* ============================================= */
+{
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const W=540,H=960,P=new URLSearchParams(location.search);
+if(P.get('obs')==='1')document.body.classList.add('obs');
+const R=Math.random,rr=(a,b)=>a+R()*(b-a),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+let S=1;
+function fit(){const s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=W*s+'px';cv.style.height=H*s+'px';S=s*(devicePixelRatio||1);cv.width=Math.round(W*S);cv.height=Math.round(H*S);}
+addEventListener('resize',fit);fit();
+const OS='"Oswald",Impact,system-ui,sans-serif';
+const COL=['#e5484d','#3b82f6','#f59e0b','#22a565'],LET=['A','B','C','D'];
+
+/* ================= SEVİYE SİSTEMİ (tüm oyunlarda ortak, sunucuda kalıcı) ================= */
+const LV={xp:new Map(),top:[],ws:null,srv:false,onUp:null,cd:new Map(),
+  lvl:x=>Math.floor(Math.sqrt((x||0)/40))+1,
+  rank:l=>l>=35?['Efsane','#ffd24a']:l>=20?['Şampiyon','#c77dff']:l>=10?['Usta','#4da3ff']:l>=5?['Oyuncu','#5fd38a']:['Çaylak','#aab2c0'],
+  of(u){return this.lvl(this.xp.get(u));},
+  // sunucu yokken (demo) XP yerelde tutulur
+  add(u,x){if(this.srv||!x)return;const a=this.of(u);this.xp.set(u,(this.xp.get(u)||0)+x);const b=this.of(u);if(b>a&&this.onUp)this.onUp(u,b);},
+  chat(u){if(this.srv)return;const n=Date.now();if(n-(this.cd.get(u)||0)>15000){this.cd.set(u,n);this.add(u,2);}},
+  award(u,x){if(!u||!x)return;if(this.srv&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify({type:'award',user:u,xp:x}));else this.add(u,x);},
+  open(ws,game){this.ws=ws;try{ws.send(JSON.stringify({type:'hello',game,obs:new URLSearchParams(location.search).get('obs')==='1'}));}catch(e){}},
+  // her sunucu mesajında çağrılır; true dönerse mesaj burada tüketilmiştir
+  msg(m){if(m.type==='status')this.srv=!!m.live;
+    if(m.type==='top'){this.top=m.list||[];for(const p of this.top)if(!this.xp.has(p.user))this.xp.set(p.user,p.xp);return true;}
+    if(m.user&&typeof m.xp==='number'){this.xp.set(m.user,m.xp);if(m.up&&this.onUp)this.onUp(m.user,m.up);}
+    return m.type==='xp';},
+  // küçük seviye rozeti çizer, genişliğini döndürür
+  badge(g,x,y,u,s=1){const l=this.of(u),c=this.rank(l)[1],t=String(l);g.save();g.font=`800 ${10*s}px system-ui`;const w=Math.max(17*s,g.measureText(t).width+9*s),h=14*s;
+    g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.roundRect(x,y-h/2,w,h,4*s);g.fill();g.strokeStyle=c;g.lineWidth=1.2*s;g.stroke();
+    g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';g.fillText(t,x+w/2,y+.5*s);g.restore();return w+4*s;}
+};
+
+/* ================= HEDİYE İKONLARI ================= */
+// Canlı yayında TikTok'un gerçek hediye resmi kullanılır; yoksa (demo) bu çizimler.
+const GIFT_DEFS=[
+  ['rose',['rose','gül','gul'],1,'Gül'],
+  ['fingerheart',['finger heart','parmak kalp','heart','kalp'],5,'Parmak Kalp'],
+  ['perfume',['perfume','parfüm','parfum'],20,'Parfüm'],
+  ['doughnut',['doughnut','donut'],30,'Donut'],
+  ['hat',['hat and mustache','şapka','sapka'],99,'Şapka ve Bıyık'],
+  ['confetti',['confetti','konfeti'],100,'Konfeti'],
+  ['galaxy',['galaxy','galaksi'],1000,'Galaksi'],
+  ['lion',['lion','aslan'],29999,'Aslan'],
+];
+function giftKey(name){const n=(name||'').toLowerCase();for(const [k,arr] of GIFT_DEFS)if(arr.some(a=>n===a||n.includes(a)))return k;return 'box';}
+const lg=(g,x0,y0,x1,y1,stops)=>{const q=g.createLinearGradient(x0,y0,x1,y1);stops.forEach((c,i)=>q.addColorStop(i/(stops.length-1),c));return q;};
+const rg=(g,x,y,r0,r1,stops)=>{const q=g.createRadialGradient(x,y,r0,x,y,r1);stops.forEach((c,i)=>q.addColorStop(i/(stops.length-1),c));return q;};
+function heartPath(g,x,y,s){g.beginPath();g.moveTo(x,y+s*.35);g.bezierCurveTo(x,y,x-s*.5,y,x-s*.5,y+s*.35);g.bezierCurveTo(x-s*.5,y+s*.65,x-s*.1,y+s*.8,x,y+s);g.bezierCurveTo(x+s*.1,y+s*.8,x+s*.5,y+s*.65,x+s*.5,y+s*.35);g.bezierCurveTo(x+s*.5,y,x,y,x,y+s*.35);g.closePath();}
+const ICON_DRAW={
+  rose(g){g.strokeStyle='#2e7d32';g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(52,96);g.quadraticCurveTo(44,72,50,54);g.stroke();
+    for(const [x,y,r] of [[37,76,-.6],[63,70,.6]]){g.save();g.translate(x,y);g.rotate(r);g.fillStyle=lg(g,-13,0,13,0,['#7bc96f','#2e7d32']);g.beginPath();g.ellipse(0,0,13,6,0,0,7);g.fill();g.restore();}
+    g.fillStyle=rg(g,46,30,2,26,['#ff8aa0','#e3264a','#9e0f2e']);g.beginPath();g.arc(50,38,24,0,7);g.fill();
+    for(let i=0;i<6;i++){const a=i/6*6.28;g.fillStyle=i%2?'#d81b45':'#f0385d';g.beginPath();g.arc(50+Math.cos(a)*11,38+Math.sin(a)*9,12,0,7);g.fill();}
+    g.strokeStyle='#8a0c26';g.lineWidth=2.5;g.beginPath();g.arc(50,37,10,.4,5.2);g.stroke();g.beginPath();g.arc(51,36,5,2,7);g.stroke();
+    g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.ellipse(40,26,6,3,-.5,0,7);g.fill();},
+  fingerheart(g){g.fillStyle=lg(g,0,8,0,40,['#ff8db5','#e0245e']);heartPath(g,50,6,34);g.fill();
+    g.fillStyle='rgba(255,255,255,.45)';g.beginPath();g.ellipse(42,16,5,3,-.6,0,7);g.fill();
+    const sk=lg(g,30,50,70,95,['#ffd9bd','#e5a27a']);
+    g.fillStyle=sk;g.beginPath();g.roundRect(30,70,40,26,12);g.fill();
+    g.save();g.translate(45,62);g.rotate(-.35);g.fillStyle=sk;g.beginPath();g.ellipse(0,0,8,20,0,0,7);g.fill();g.restore();
+    g.save();g.translate(56,60);g.rotate(.4);g.fillStyle=sk;g.beginPath();g.ellipse(0,0,8,19,0,0,7);g.fill();g.fillStyle='#f6c3c8';g.beginPath();g.ellipse(0,-13,4,4,0,0,7);g.fill();g.restore();
+    g.strokeStyle='rgba(150,80,50,.35)';g.lineWidth=1.5;for(const y of [78,84,90]){g.beginPath();g.moveTo(36,y);g.lineTo(64,y);g.stroke();}},
+  perfume(g){g.fillStyle=lg(g,26,40,74,92,['#ffc2e2','#e45aa6','#a3226a']);g.beginPath();g.roundRect(24,40,52,54,14);g.fill();
+    g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.roundRect(30,58,40,30,10);g.fill();
+    g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.roundRect(31,46,7,38,4);g.fill();
+    g.fillStyle=lg(g,40,28,60,40,['#ffe9a3','#c9962e']);g.fillRect(41,30,18,12);
+    g.fillStyle=lg(g,36,12,64,32,['#fff0b8','#d8a43a','#9c6e18']);g.beginPath();g.roundRect(36,12,28,20,5);g.fill();
+    g.strokeStyle='#c9962e';g.lineWidth=2;g.beginPath();g.moveTo(64,20);g.quadraticCurveTo(76,20,78,28);g.stroke();
+    g.fillStyle=rg(g,80,32,1,8,['#ff9fd0','#c23b85']);g.beginPath();g.arc(80,33,7,0,7);g.fill();
+    g.fillStyle='#fff';for(const [x,y,r] of [[18,24,2.5],[84,52,2],[14,60,1.8]]){g.beginPath();g.arc(x,y,r,0,7);g.fill();}},
+  doughnut(g){g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(52,88,34,7,0,0,7);g.fill();
+    g.fillStyle=rg(g,46,46,8,40,['#f2c486','#d9954a','#a8642a']);g.beginPath();g.arc(50,52,38,0,7);g.arc(50,52,12,0,7,true);g.fill('evenodd');
+    g.fillStyle=rg(g,44,44,6,36,['#ffc1e1','#ff7fbf','#e2479a']);g.beginPath();
+    for(let i=0;i<=40;i++){const a=i/40*6.283,r=32+Math.sin(i*1.9)*3;g[i?'lineTo':'moveTo'](50+Math.cos(a)*r,50+Math.sin(a)*r*.98);}
+    g.closePath();g.moveTo(50+15,50);g.arc(50,50,15,0,7,true);g.fill('evenodd');
+    const cols=['#ffffff','#ffe14d','#53d0ff','#7de36b','#ff5e5e','#b07cff'];
+    for(let i=0;i<22;i++){const a=i*2.39,r=19+(i*7%11);g.save();g.translate(50+Math.cos(a)*r,50+Math.sin(a)*r);g.rotate(a*1.7);g.fillStyle=cols[i%6];g.beginPath();g.roundRect(-3.5,-1.2,7,2.4,1.2);g.fill();g.restore();}
+    g.fillStyle='rgba(255,255,255,.4)';g.beginPath();g.ellipse(34,30,9,4,-.7,0,7);g.fill();},
+  hat(g){g.fillStyle=lg(g,10,50,90,66,['#2a2a2a','#555','#1a1a1a']);g.beginPath();g.ellipse(50,58,42,10,0,0,7);g.fill();
+    g.fillStyle=lg(g,28,0,72,0,['#111','#3d3d3d','#111']);g.beginPath();g.roundRect(28,14,44,44,[8,8,0,0]);g.fill();
+    g.fillStyle='#c62f3c';g.fillRect(28,44,44,9);g.fillStyle='rgba(255,255,255,.12)';g.fillRect(34,18,6,26);
+    g.fillStyle='#4a2c17';for(const s of [-1,1]){g.beginPath();g.moveTo(50,76);g.bezierCurveTo(50+s*8,70,50+s*22,70,50+s*28,80);g.bezierCurveTo(50+s*32,76,50+s*30,70,50+s*26,68);g.bezierCurveTo(50+s*30,76,50+s*22,86,50,82);g.fill();}},
+  confetti(g){const cols=['#ff4d6d','#ffd23f','#3ec1ff','#7de36b','#c77dff'];
+    for(let i=0;i<26;i++){const x=40+((i*37)%55),y=6+((i*23)%50);g.save();g.translate(x,y);g.rotate(i);g.fillStyle=cols[i%5];i%3?g.fillRect(-3,-1.5,6,3):(g.beginPath(),g.arc(0,0,2.4,0,7),g.fill());g.restore();}
+    g.lineWidth=2.5;g.lineCap='round';for(let i=0;i<3;i++){g.strokeStyle=cols[i+1];g.beginPath();g.moveTo(46,56);g.bezierCurveTo(56+i*6,40,70+i*4,46,78+i*6,24-i*6);g.stroke();}
+    g.save();g.translate(36,72);g.rotate(-.75);g.fillStyle=lg(g,-16,0,16,0,['#7b2cbf','#c77dff','#7b2cbf']);g.beginPath();g.moveTo(-15,-26);g.lineTo(15,-26);g.lineTo(3,26);g.lineTo(-3,26);g.closePath();g.fill();
+    g.fillStyle='#ffd23f';for(const y of [-14,0,12]){g.fillRect(-13+((y+26)/52)*10,y,26-((y+26)/52)*20,4);}
+    g.fillStyle='#ffe58a';g.beginPath();g.ellipse(0,-26,15,4,0,0,7);g.fill();g.restore();},
+  galaxy(g){g.fillStyle=rg(g,50,50,2,46,['#ffffff','#c8a2ff','#6b3fd1','#26105e','rgba(20,8,50,0)']);g.beginPath();g.arc(50,50,46,0,7);g.fill();
+    for(let arm=0;arm<3;arm++)for(let t=0;t<1;t+=.02){const a=arm*2.094+t*5.5,r=4+t*38;g.fillStyle=`rgba(${220-t*80|0},${200-t*60|0},255,${.9-t*.6})`;g.beginPath();g.arc(50+Math.cos(a)*r,50+Math.sin(a)*r*.75,2.6-t*1.6,0,7);g.fill();}
+    g.fillStyle='#fff';for(let i=0;i<20;i++){g.globalAlpha=.4+(i%3)*.2;g.beginPath();g.arc(8+(i*41)%84,8+(i*29)%84,(i%4)*.4+.5,0,7);g.fill();}g.globalAlpha=1;
+    g.fillStyle=rg(g,50,50,0,10,['#ffffff','rgba(255,255,255,0)']);g.beginPath();g.arc(50,50,10,0,7);g.fill();},
+  lion(g){for(let i=0;i<16;i++){const a=i/16*6.283;g.fillStyle=i%2?'#b5651d':'#d4882e';g.beginPath();g.arc(50+Math.cos(a)*30,52+Math.sin(a)*30,15,0,7);g.fill();}
+    g.fillStyle=rg(g,50,50,4,40,['#e39b3c','#9c5214']);g.beginPath();g.arc(50,52,34,0,7);g.fill();
+    for(const s of [-1,1]){g.fillStyle='#e8b45a';g.beginPath();g.arc(50+s*18,30,7,0,7);g.fill();g.fillStyle='#c47a3a';g.beginPath();g.arc(50+s*18,30,3.5,0,7);g.fill();}
+    g.fillStyle=rg(g,48,46,3,24,['#ffd98a','#e9b25a']);g.beginPath();g.ellipse(50,54,22,24,0,0,7);g.fill();
+    g.fillStyle='#fff1cf';g.beginPath();g.ellipse(50,66,13,9,0,0,7);g.fill();
+    g.fillStyle='#2b1a0e';for(const s of [-1,1]){g.beginPath();g.ellipse(50+s*9,48,3,3.8,0,0,7);g.fill();}
+    g.fillStyle='#fff';for(const s of [-1,1]){g.beginPath();g.arc(50+s*9-1,46.5,1.1,0,7);g.fill();}
+    g.fillStyle='#5a2e1a';g.beginPath();g.moveTo(44,58);g.lineTo(56,58);g.lineTo(50,65);g.closePath();g.fill();
+    g.strokeStyle='#5a2e1a';g.lineWidth=1.8;g.beginPath();g.moveTo(50,65);g.lineTo(50,69);g.moveTo(50,69);g.quadraticCurveTo(45,73,42,70);g.moveTo(50,69);g.quadraticCurveTo(55,73,58,70);g.stroke();
+    g.fillStyle=lg(g,34,10,66,22,['#fff3a8','#e6b422']);g.beginPath();g.moveTo(34,22);g.lineTo(38,10);g.lineTo(44,18);g.lineTo(50,7);g.lineTo(56,18);g.lineTo(62,10);g.lineTo(66,22);g.closePath();g.fill();},
+  box(g){g.fillStyle=lg(g,18,44,82,94,['#ff5a6e','#c21d3a']);g.beginPath();g.roundRect(18,44,64,50,6);g.fill();
+    g.fillStyle=lg(g,12,32,88,48,['#ff7a8a','#d72a48']);g.beginPath();g.roundRect(12,32,76,16,5);g.fill();
+    g.fillStyle=lg(g,42,0,58,0,['#ffe28a','#d6a32a']);g.fillRect(43,32,14,62);
+    for(const s of [-1,1]){g.beginPath();g.ellipse(50+s*13,24,13,8,s*.5,0,7);g.fill();}
+    g.fillStyle='#c98f1d';g.beginPath();g.arc(50,28,5,0,7);g.fill();},
+};
+const ICON={};
+for(const k in ICON_DRAW){const c=document.createElement('canvas');c.width=c.height=200;const g=c.getContext('2d');g.scale(2,2);
+  g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=6;g.shadowOffsetY=2;ICON_DRAW[k](g);ICON[k]=c;}
+const imgCache=new Map(), CATALOG=new Map();
+function loadImg(url){if(!url)return null;let im=imgCache.get(url);if(!im){im=new Image();im.referrerPolicy='no-referrer';im.src=url;imgCache.set(url,im);}return im.complete&&im.naturalWidth?im:null;}
+function giftImg(name,url){
+  return loadImg(url)||loadImg(CATALOG.get((name||'').toLowerCase()))||ICON[giftKey(name)];
+}
+function legendImg(key){const d=GIFT_DEFS.find(x=>x[0]===key);for(const n of d[1]){const u=CATALOG.get(n);const im=loadImg(u);if(im)return im;}return ICON[key];}
+
+
+
+/* ================= DURUM ================= */
+const users=new Map();      // ad → {score,streak,shield,x2,x3,correct}
+let order=[],qi=0,q=null,state='intro',t=0,qNo=0,round=1,answers=new Map(),hidden=[],qMult=1,qSponsor=null,extra=0;
+let nextGolden=null,nextBonus=false,next5050=null,nextTime=null,likeMeter=0,feed=[],fx=[],podium=[],first=null,stats=[0,0,0,0],time=0;
+function U(u){let o=users.get(u);if(!o){o={user:u,score:0,streak:0,shield:0,x2:0,x3:0,correct:0};users.set(u,o);}return o;}
+function log(txt,col,big){feed.unshift({txt,col,big,age:0});if(feed.length>7)feed.pop();}
+LV.onUp=(u,l)=>l>=3&&log(`⬆ ${u} · Seviye ${l} ${LV.rank(l)[0]}`,'#ffe27a',true);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+function nextQuestion(){
+  if(qi>=order.length){order=shuffle(SORULAR.map((_,i)=>i));qi=0;}
+  const s=SORULAR[order[qi++]],opts=shuffle([0,1,2,3]);
+  q={cat:s[0],text:s[1],opts:opts.map(k=>s[2+k]),correct:opts.indexOf(0)};
+  qNo++;answers=new Map();hidden=[];stats=[0,0,0,0];first=null;extra=0;state='intro';t=0;
+  qMult=1;qSponsor=null;
+  if(nextGolden){qMult=5;qSponsor=nextGolden;nextGolden=null;}else if(nextBonus){qMult=2;nextBonus=false;}
+}
+function use5050(user){if(hidden.length)return false;const wrong=shuffle([0,1,2,3].filter(i=>i!==q.correct)).slice(0,2);hidden=wrong;
+  for(const [u,a] of answers)if(hidden.includes(a.c))answers.delete(u);   // elenen şıkkı seçenler yeniden cevaplayabilir
+  log(`${user} yarı yarıya açtı!`,'#ffd23f',true);fx.push({k:'banner',txt:'YARI YARIYA',sub:user,col:'#ffd23f',life:2,age:0});return true;}
+function addTime(user){extra+=10;log(`${user} süreyi +10 sn uzattı`,'#ff8a3d',true);fx.push({k:'banner',txt:'+10 SANİYE',sub:user,col:'#ff8a3d',life:2,age:0});}
+
+/* ================= OLAYLAR ================= */
+function onChat(user,text){
+  const s=text.trim().toUpperCase();let c=LET.indexOf(s);if(c<0&&/^[1-4]$/.test(s))c=+s-1;
+  if(c<0||state!=='ask'||answers.has(user)||hidden.includes(c))return;
+  answers.set(user,{c,t});U(user);
+}
+function onGift(user,d,giftName,imgUrl){
+  const o=U(user);giftName=giftName||'Hediye';const img=()=>giftImg(giftName,imgUrl);let what;
+  if(d>=1000){nextGolden=user;o.score+=500;what='ALTIN SORU açtı (herkese ×5) +500';fx.push({k:'banner',txt:'ALTIN SORU GELİYOR',sub:user,col:'#ffe27a',life:2.6,age:0});}
+  else if(d>=100){o.x3++;if(state==='ask')addTime(user);else nextTime=user;what='×3 puan + süre';}
+  else if(d>=30){o.x2++;if(state==='ask'&&!hidden.length)use5050(user);else next5050=user;what='yarı yarıya + ×2';}
+  else if(d>=5){o.x2++;what='çift puan';}
+  else{o.shield=Math.min(3,o.shield+d);what='seri kalkanı';}
+  const key=user+'|'+giftName,fi=feed.findIndex(f=>f.key===key&&f.age<4),f0=fi>=0?feed.splice(fi,1)[0]:null;
+  if(f0){feed.unshift(f0);f0.n++;f0.age=0;f0.txt=`${user}: ${what} ×${f0.n}`;}else{log(`${user}: ${what}`,'#ffe27a',true);Object.assign(feed[0],{key,n:1,img});}
+}
+function onLike(user,c){likeMeter+=c;if(likeMeter>=CFG.likeGoal&&!nextBonus){likeMeter=0;nextBonus=true;log('❤️ Beğeni hedefi tamam → sıradaki soru ×2','#ff7aa8',true);
+  fx.push({k:'banner',txt:'BONUS SORU ×2',sub:'beğeniler sayesinde',col:'#ff7aa8',life:2.2,age:0});}}
+function onFollow(user){U(user).score+=50;log(`${user} takip etti → +50 puan`,'#7dffa8');}
+function onShare(user){U(user).score+=100;log(`${user} paylaştı → +100 puan`,'#9fe3ff');}
+
+/* ================= AKIŞ ================= */
+function reveal(){
+  state='reveal';t=0;let best=null;
+  for(const [u,a] of answers){const o=U(u);stats[a.c]++;
+    if(a.c===q.correct){const mult=Math.min(3,1+.25*o.streak);let j=1;if(o.x3>0){o.x3--;j=3;}else if(o.x2>0){o.x2--;j=2;}
+      const pts=Math.round((100+100*(1-Math.min(1,a.t/CFG.answerSec)))*mult*j*qMult);o.score+=pts;o.streak++;o.correct++;a.pts=pts;
+      if(!best||a.t<best.t)best={u,t:a.t,pts};}
+    else if(o.shield>0){o.shield--;a.saved=true;}
+    else o.streak=0;}
+  first=best;if(best)log(`⚡ İlk doğru: ${best.u} (${best.t.toFixed(1)} sn) +${best.pts}`,'#7dffa8',true);
+  const n=answers.size,ok=stats[q.correct];log(`${n} cevap · ${ok} doğru`,'#b9c4d8');
+}
+function endRound(){
+  state='board';t=0;podium=[...users.values()].filter(o=>o.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
+  [150,100,60].forEach((x,i)=>{if(podium[i])LV.award(podium[i].user,x);});
+  for(const o of users.values())if(o.correct&&!podium.includes(o))LV.award(o.user,o.correct*5);
+  for(let k=0;k<120;k++)fx.push({k:'conf',x:rr(0,W),y:rr(-300,0),vx:rr(-30,30),vy:rr(70,200),life:rr(2.5,4),age:0,col:COL[k%4],rot:R()*6});
+}
+function update(dt){
+  time+=dt;t+=dt;
+  if(state==='intro'&&t>=CFG.introSec){state='ask';t=0;
+    if(next5050){use5050(next5050);next5050=null;}if(nextTime){addTime(nextTime);nextTime=null;}}
+  else if(state==='ask'&&t>=CFG.answerSec+extra)reveal();
+  else if(state==='reveal'&&t>=CFG.revealSec){if(qNo%CFG.perRound===0)endRound();else nextQuestion();}
+  else if(state==='board'&&t>=CFG.boardSec){users.clear();round++;nextQuestion();}
+  for(const f of fx){f.age+=dt;if(f.k==='conf'){f.x+=f.vx*dt;f.y+=f.vy*dt;}}fx=fx.filter(f=>f.age<f.life);
+  for(const f of feed)f.age+=dt;
+}
+
+/* ================= ÇİZİM ================= */
+function rrect(x,y,w,h,r){cx.beginPath();cx.roundRect(x,y,w,h,r);}
+function panel(x,y,w,h,r=14,a=.78){cx.fillStyle=`rgba(10,16,34,${a})`;rrect(x,y,w,h,r);cx.fill();cx.strokeStyle='rgba(120,150,255,.28)';cx.lineWidth=1;cx.stroke();}
+function strokeText(s,x,y,col,lw=4){cx.lineJoin='round';cx.strokeStyle='rgba(0,0,0,.8)';cx.lineWidth=lw;cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y);}
+function wrap(text,maxW){const words=text.split(' '),lines=[];let cur='';for(const w of words){const tst=cur?cur+' '+w:w;if(cx.measureText(tst).width>maxW&&cur){lines.push(cur);cur=w;}else cur=tst;}if(cur)lines.push(cur);return lines;}
+function fitText(text,maxW,maxLines,sizes,font){for(const s of sizes){cx.font=font(s);const l=wrap(text,maxW);if(l.length<=maxLines)return [s,l];}cx.font=font(sizes.at(-1));return [sizes.at(-1),wrap(text,maxW)];}
+function clip(s,maxW){while(cx.measureText(s).width>maxW&&s.length>3)s=s.slice(0,-2);return s;}
+function drawBg(){
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a1030');g.addColorStop(.5,'#101a4a');g.addColorStop(1,'#070b1e');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  cx.save();cx.globalCompositeOperation='lighter';
+  for(let i=0;i<5;i++){const a=Math.sin(time*.25+i*1.3)*.5,x=W*(.1+i*.2);cx.save();cx.translate(x,-40);cx.rotate(a);
+    const b=cx.createLinearGradient(0,0,0,760);b.addColorStop(0,`rgba(${i%2?90:140},${i%2?140:110},255,.20)`);b.addColorStop(1,'rgba(90,120,255,0)');
+    cx.fillStyle=b;cx.beginPath();cx.moveTo(-10,0);cx.lineTo(10,0);cx.lineTo(120,760);cx.lineTo(-120,760);cx.fill();cx.restore();}
+  for(let i=0;i<40;i++){const x=(i*137.5+time*8*(1+i%3))%W,y=(i*89.7+time*14*(1+i%4))%H;cx.fillStyle=`rgba(180,200,255,${.08+(i%5)*.03})`;cx.beginPath();cx.arc(x,H-y,1+(i%3),0,7);cx.fill();}
+  cx.restore();
+  const v=cx.createRadialGradient(W/2,H*.4,200,W/2,H*.4,700);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.55)');cx.fillStyle=v;cx.fillRect(0,0,W,H);
+}
+function draw(){
+  cx.setTransform(S,0,0,S,0,0);drawBg();cx.textBaseline='middle';
+  // üst bar
+  panel(W/2-150,6,300,38,19);cx.textAlign='center';cx.font=`700 18px ${OS}`;
+  strokeText(`BİLGİ YARIŞMASI · TUR ${round}`,W/2,22,'#ffe27a',3);
+  cx.font=`600 10.5px ${OS}`;cx.fillStyle='#b9c4d8';cx.fillText(`SORU ${((qNo-1)%CFG.perRound)+1} / ${CFG.perRound}`,W/2,37);
+  if(state==='board'){drawBoard();drawOverlays();return;}
+  // soru kartı
+  const golden=qMult===5,bonus=qMult===2;
+  const qy=54,qh=186;
+  cx.save();if(golden||bonus){cx.shadowColor=golden?'#ffd24a':'#ff7aa8';cx.shadowBlur=22;}
+  const qg=cx.createLinearGradient(0,qy,0,qy+qh);qg.addColorStop(0,golden?'#5a430a':'#16245e');qg.addColorStop(1,golden?'#2e2205':'#0c1438');
+  cx.fillStyle=qg;rrect(14,qy,W-28,qh,18);cx.fill();cx.restore();
+  cx.strokeStyle=golden?'#ffd24a':bonus?'#ff7aa8':'rgba(140,170,255,.5)';cx.lineWidth=golden||bonus?2.5:1.5;rrect(14,qy,W-28,qh,18);cx.stroke();
+  // kategori etiketi
+  cx.font=`700 12px ${OS}`;const ct=q.cat.toLocaleUpperCase('tr-TR')+(golden?'  ·  ALTIN SORU ×5':bonus?'  ·  BONUS ×2':''),cw=cx.measureText(ct).width+22;
+  cx.fillStyle=golden?'#ffd24a':bonus?'#ff7aa8':'#3b5bdb';rrect(W/2-cw/2,qy-10,cw,22,11);cx.fill();cx.fillStyle=golden?'#2a1d00':'#fff';cx.textAlign='center';cx.fillText(ct,W/2,qy+1.5);
+  if(state==='intro'){const k=t/CFG.introSec;cx.font=`700 ${44+k*6}px ${OS}`;strokeText(q.cat.toLocaleUpperCase('tr-TR'),W/2,qy+qh/2-8,'#fff',6);
+    cx.font='600 14px system-ui';cx.fillStyle='#b9c4d8';cx.fillText(qSponsor?`Altın soruyu ${qSponsor} açtı`:'Hazır ol…',W/2,qy+qh/2+36);}
+  else{const [fs,lines]=fitText(q.text,W-70,4,[27,24,21,19,17],s=>`700 ${s}px system-ui`);const lh=fs*1.25,y0=qy+qh/2-(lines.length-1)*lh/2+4;
+    cx.fillStyle='#fff';lines.forEach((l,i)=>cx.fillText(l,W/2,y0+i*lh));}
+  // süre çubuğu
+  const total=CFG.answerSec+extra,left=state==='ask'?Math.max(0,total-t):state==='intro'?total:0,ty=qy+qh+10;
+  cx.fillStyle='rgba(255,255,255,.12)';rrect(14,ty,W-28,12,6);cx.fill();
+  if(left>0){const k=left/total;cx.fillStyle=k>.5?'#4ade80':k>.25?'#fbbf24':'#f87171';rrect(14,ty,(W-28)*k,12,6);cx.fill();}
+  cx.textAlign='left';cx.font=`700 13px ${OS}`;cx.fillStyle='#cfd8ea';cx.fillText(state==='ask'?`⏱ ${Math.ceil(left)} sn`:state==='reveal'?'SÜRE DOLDU':'',16,ty+26);
+  cx.textAlign='right';cx.fillText(`${answers.size} cevap`,W-16,ty+26);
+  // şıklar
+  const ay=ty+42,ah=58,gap=8,tot=Math.max(1,answers.size);
+  for(let i=0;i<4;i++){const y=ay+i*(ah+gap),hid=hidden.includes(i),isC=i===q.correct,rev=state==='reveal';
+    cx.save();cx.globalAlpha=hid?.22:rev&&!isC?.5:1;
+    if(state==='intro'){cx.globalAlpha=.35;}
+    const pulse=rev&&isC?(.6+.4*Math.sin(time*8)):0;
+    if(pulse){cx.shadowColor='#4ade80';cx.shadowBlur=24*pulse;}
+    cx.fillStyle=rev&&isC?'#0f5132':'rgba(14,22,52,.92)';rrect(14,y,W-28,ah,14);cx.fill();cx.shadowBlur=0;
+    if(rev&&answers.size){const k=stats[i]/tot;cx.fillStyle=isC?'rgba(74,222,128,.35)':'rgba(255,255,255,.10)';rrect(14,y,(W-28)*k,ah,14);cx.fill();}
+    cx.strokeStyle=rev&&isC?'#4ade80':COL[i];cx.lineWidth=rev&&isC?3:1.6;rrect(14,y,W-28,ah,14);cx.stroke();
+    cx.fillStyle=COL[i];cx.beginPath();cx.arc(46,y+ah/2,19,0,7);cx.fill();
+    cx.fillStyle='#fff';cx.textAlign='center';cx.font=`700 22px ${OS}`;cx.fillText(LET[i],46,y+ah/2+1);
+    if(state!=='intro'){const [fs,lines]=fitText(q.opts[i],W-190,2,[20,17,15],s=>`700 ${s}px system-ui`);cx.textAlign='left';cx.fillStyle='#fff';
+      lines.forEach((l,k)=>cx.fillText(l,76,y+ah/2+(k-(lines.length-1)/2)*fs*1.15+1));}
+    if(rev){cx.textAlign='right';cx.font=`700 17px ${OS}`;cx.fillStyle=isC?'#4ade80':'#cfd8ea';cx.fillText(`%${Math.round(stats[i]/tot*100)}`,W-28,y+ah/2-8);
+      cx.font='600 11px system-ui';cx.fillStyle='#9aa6bd';cx.fillText(`${stats[i]} kişi`,W-28,y+ah/2+11);
+      if(isC){cx.font='20px system-ui';cx.textAlign='right';cx.fillText('✔',W-84,y+ah/2);}}
+    cx.restore();}
+  // puan tablosu
+  const by=ay+4*(ah+gap)+4,bh=H-96-by;
+  panel(10,by,318,bh);cx.textAlign='left';cx.font=`700 12px ${OS}`;cx.fillStyle='#ffe27a';cx.fillText('PUAN TABLOSU',22,by+15);
+  cx.textAlign='right';cx.font='600 10px system-ui';cx.fillStyle='#9aa6bd';cx.fillText('seri   puan',318,by+15);
+  const top=[...users.values()].filter(o=>o.score>0||o.streak>0).sort((a,b)=>b.score-a.score),rows=Math.floor((bh-28)/22);
+  if(!top.length){cx.textAlign='left';cx.font='500 12px system-ui';cx.fillStyle='#8f9bb0';cx.fillText('İlk doğru cevabı veren zirveye çıkar',22,by+40);}
+  top.slice(0,rows).forEach((o,i)=>{const y=by+38+i*22;cx.textAlign='left';cx.font='800 12px system-ui';cx.fillStyle=i<3?'#ffe27a':'#9aa6bd';cx.fillText(i+1+'.',22,y);
+    const bw=LV.badge(cx,42,y,o.user);cx.font='600 12.5px system-ui';cx.fillStyle='#fff';cx.fillText(clip(o.user,118),42+bw,y);
+    let x=206;if(o.shield){cx.font='11px system-ui';cx.fillText('🛡'.repeat(Math.min(o.shield,3)),x-34,y);}
+    cx.textAlign='right';cx.font=`700 12px ${OS}`;cx.fillStyle=o.streak>=3?'#ff8a3d':'#9aa6bd';cx.fillText(o.streak>=2?`🔥${o.streak}`:o.streak||'',262,y);
+    cx.fillStyle='#fff';cx.font=`700 13px ${OS}`;cx.fillText(o.score.toLocaleString('tr-TR'),318,y);});
+  // sağ: akış
+  const fxw=W-10-336;
+  feed.slice(0,Math.floor(bh/40)).forEach((f,i)=>{const a=Math.max(0,1-Math.max(0,f.age-9)/2);if(!a)return;cx.globalAlpha=a;const y=by+i*40;
+    panel(336,y,fxw,35,9,.7);cx.textAlign='left';cx.font=(f.big?'700':'500')+' 10.5px system-ui';cx.fillStyle=f.col;
+    const ic=f.img?22:0;if(ic)cx.drawImage(f.img(),340,y+7,21,21);
+    const l=wrap(f.txt,fxw-12-ic).slice(0,2);l.forEach((s,k)=>cx.fillText(s,342+ic,y+18+(k-(l.length-1)/2)*12));});
+  cx.globalAlpha=1;
+  drawFooter();drawOverlays();
+}
+function drawFooter(){
+  panel(10,H-90,W-20,84,14);cx.textAlign='left';
+  cx.font=`700 15px ${OS}`;cx.fillStyle='#fff';cx.fillText('Yoruma  A · B · C · D  yaz',20,H-73);
+  // beğeni hedefi
+  const mx=268,mw=W-20-mx-8;cx.fillStyle='rgba(255,255,255,.12)';rrect(mx,H-81,mw,16,8);cx.fill();
+  cx.fillStyle=nextBonus?'#4ade80':'#ff7aa8';rrect(mx,H-81,mw*(nextBonus?1:Math.min(1,likeMeter/CFG.likeGoal)),16,8);cx.fill();
+  cx.textAlign='center';cx.font='700 10.5px system-ui';cx.fillStyle='#fff';cx.fillText(nextBonus?'❤️ Sıradaki soru ×2!':`❤️ ${likeMeter}/${CFG.likeGoal} → bonus soru ×2`,mx+mw/2,H-72.5);
+  const LEG=[['rose','Seri','kalkanı'],['fingerheart','Çift','puan'],['doughnut','Yarı','yarıya'],['confetti','+10 sn','×3 puan'],['galaxy','Altın','soru ×5']];
+  cx.textAlign='left';LEG.forEach(([k,a,b],i)=>{const x=20+i*103,y=H-36;cx.drawImage(legendImg(k),x,y-14,28,28);
+    cx.fillStyle='#ffe27a';cx.font='700 11px system-ui';cx.fillText(a,x+32,y-6);cx.fillStyle='#cfd8ea';cx.font='600 10.5px system-ui';cx.fillText(b,x+32,y+8);});
+}
+function drawBoard(){
+  cx.textAlign='center';cx.font=`700 34px ${OS}`;strokeText(`${round}. TUR BİTTİ`,W/2,110,'#7dffa8',6);
+  cx.font='600 14px system-ui';cx.fillStyle='#b9c4d8';cx.fillText(`Yeni tur ${Math.max(0,Math.ceil(CFG.boardSec-t))} sn sonra · puanlar sıfırlanır, seviyen kalır`,W/2,146);
+  const base=560;if(!podium.length){cx.font=`700 22px ${OS}`;cx.fillStyle='#fff';cx.fillText('Bu turda doğru cevap çıkmadı!',W/2,360);}
+  podium.forEach((o,k)=>{const x=W/2+[0,-170,170][k],hh=[230,170,130][k],w=150,rise=Math.min(1,t/(.6+k*.3)),h=hh*rise;
+    const g=cx.createLinearGradient(0,base-h,0,base);g.addColorStop(0,['#ffd24a','#d5dbe6','#d99255'][k]);g.addColorStop(1,['#8a6a10','#6b7280','#7a4a22'][k]);
+    cx.fillStyle=g;rrect(x-w/2,base-h,w,h,[12,12,0,0]);cx.fill();
+    if(rise>=1){cx.fillStyle='#1a1410';cx.font=`700 48px ${OS}`;cx.fillText(k+1,x,base-hh+44);
+      cx.font=`700 17px ${OS}`;strokeText(clip(o.user,w+10),x,base-hh-52,'#fff',4);
+      cx.font=`700 20px ${OS}`;strokeText(o.score.toLocaleString('tr-TR'),x,base-hh-26,'#ffe27a',4);
+      const bw=LV.badge(cx,x-14,base-hh-78,o.user,1.3);
+      cx.font='600 12px system-ui';cx.fillStyle='#1a1410';cx.fillText(`${o.correct} doğru`,x,base-hh+82);
+      if(k===0){cx.font='40px system-ui';cx.fillText('👑',x,base-hh-112);}}});
+  const rest=[...users.values()].filter(o=>o.score>0&&!podium.includes(o)).sort((a,b)=>b.score-a.score).slice(0,6);
+  if(rest.length){panel(60,590,W-120,30+rest.length*24);rest.forEach((o,i)=>{const y=618+i*24;cx.textAlign='left';cx.font='700 12px system-ui';cx.fillStyle='#9aa6bd';cx.fillText(i+4+'.',76,y);
+    const bw=LV.badge(cx,98,y,o.user);cx.fillStyle='#fff';cx.font='600 13px system-ui';cx.fillText(clip(o.user,220),98+bw,y);cx.textAlign='right';cx.font=`700 13px ${OS}`;cx.fillText(o.score.toLocaleString('tr-TR'),W-76,y);});}
+  drawFooter();
+}
+function drawOverlays(){
+  for(const f of fx)if(f.k==='banner'){const k=f.age/f.life,a=k<.12?k/.12:k>.8?(1-k)/.2:1,sc=k<.12?.7+k/.12*.3:1;cx.save();cx.globalAlpha=a;cx.translate(W/2,150);cx.scale(sc,sc);
+    cx.fillStyle='rgba(4,8,20,.9)';rrect(-210,-44,420,88,18);cx.fill();cx.strokeStyle=f.col;cx.lineWidth=3;cx.stroke();
+    cx.textAlign='center';cx.font=`700 34px ${OS}`;cx.fillStyle=f.col;cx.fillText(f.txt,0,-8);cx.font='600 14px system-ui';cx.fillStyle='#fff';cx.fillText(f.sub,0,24);cx.restore();}
+  for(const f of fx)if(f.k==='conf'){cx.save();cx.translate(f.x,f.y);cx.rotate(f.rot+f.age*7);cx.globalAlpha=Math.min(1,(f.life-f.age)*2);cx.fillStyle=f.col;cx.fillRect(-4,-2,8,4);cx.restore();}
+}
+nextQuestion();
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+
+/* ================= CANLI BAĞLANTI (telefon: doğrudan Euler Stream) ================= */
+const st=document.getElementById('st'), setupEl=document.getElementById('setup'), msgEl=document.getElementById('msg');
+const iu=document.getElementById('iu'), ik=document.getElementById('ik');
+const store={get(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+let live=false, ws=null, want=false, retryT=0, quietT=0;
+const WS_BASE=P.get('ws')||'wss://ws.eulerstream.com';
+const CLOSE={4005:'Yayın bitti.',4006:'Yayından veri gelmiyor.',4400:'Kullanıcı adı geçersiz.',4401:'API anahtarı geçersiz.',4403:'Bu anahtarın bu yayına izni yok.',4404:'Şu an canlı yayında değilsin. Yayını başlatınca kendiliğinden bağlanır.',4408:'Bağlantı zaman aşımına uğradı.',4429:'Çok fazla bağlantı açık. Diğer sekmeleri kapat.',4500:'TikTok bağlantıyı kapattı.',4555:'Bağlantı süresi doldu, yenileniyor.',4556:'TikTok yayın verisi alınamadı.',4557:'Yayın bilgisi alınamadı.'};
+const STOP=new Set([4400,4401,4403]);
+function status(t,ok){st.textContent=t;st.classList.remove('quiet');clearTimeout(quietT);if(ok)quietT=setTimeout(()=>st.classList.add('quiet'),5000);
+  msgEl.textContent=t;msgEl.className=ok?'ok':'';}
+function setLive(v){live=v;document.body.classList.toggle('live',v);if(v){if(auto)document.getElementById('bReset')?.click();setAuto(false);setupEl.classList.add('hide');}}
+const uname=u=>u?(u.uniqueId||u.displayId||u.nickname||'izleyici'):'izleyici';
+const imgOf=im=>im?((im.url&&im.url[0])||(im.urlList&&im.urlList[0])||(im.url_list&&im.url_list[0])||''):'';
+const combo=new Map();
+function handle(type,d){
+  if(!d)return; type=String(type||'');
+  if(typeof ready!=='undefined'&&!ready)return;
+  if(/Gift/i.test(type)){
+    const g=d.giftDetails||d.gift||d.extendedGiftInfo||{}, u=uname(d.user);
+    const dia=+(g.diamondCount??d.diamondCount??1)||1, name=g.giftName||g.name||d.giftName||'Hediye', img=imgOf(g.icon||g.image)||d.giftPictureUrl||'';
+    if(img){try{CATALOG.set(String(name).toLowerCase(),img);loadImg(img);}catch(e){}}
+    const rc=Math.max(1,+(d.repeatCount??1)||1), isCombo=(g.giftType??d.giftType)==1||g.combo===true, end=+(d.repeatEnd??0)===1||d.repeatEnd===true;
+    let n=rc;
+    if(isCombo){const k=u+'|'+(d.giftId??name)+'|'+(d.groupId??''), prev=combo.get(k)||0; n=Math.max(0,rc-prev); if(end)combo.delete(k); else combo.set(k,rc); if(combo.size>400)combo.clear();}
+    for(let i=0;i<Math.min(n,40);i++) onGift(u,dia,name,img);
+    if(n>40) onGift(u,dia*(n-40),name,img);
+  }
+  else if(/Like/i.test(type)) onLike(uname(d.user),+(d.likeCount??d.count??1)||1);
+  else if(/Chat/i.test(type)){ if(typeof d.comment==='string') onChat(uname(d.user),d.comment); }
+  else if(/Social|Follow|Share/i.test(type)){
+    const key=((d.common&&d.common.displayText&&d.common.displayText.key)||d.displayType||'')+'', act=+d.action||0;
+    if(/share/i.test(key)||/Share/i.test(type)||act===3||+d.shareCount>0&&act!==1) onShare(uname(d.user));
+    else if(/follow/i.test(key)||/Follow/i.test(type)||act===1) onFollow(uname(d.user));
+  }
+}
+function frame(m){
+  if(!m||typeof m!=='object')return;
+  if(Array.isArray(m)){m.forEach(frame);return;}
+  if(Array.isArray(m.messages)){m.messages.forEach(frame);return;}
+  if(m.customEvent&&m.customEvent.json){try{handle(m.customEvent.type,JSON.parse(m.customEvent.json));}catch(e){}return;}
+  if(m.roomStatusEvent){const r=m.roomStatusEvent;if(r.closeCodeMessage)status(CLOSE[r.closeCode]||r.closeCodeMessage);return;}
+  let d=m.data??m.json??m.payload; if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d=null;}}
+  if(m.type==='roomInfo'||m.type==='workerInfo'||m.type==='tiktok.connect')return;
+  handle(m.type||m.event,d||m);
+}
+let gotData=false;
+function connect(){
+  clearTimeout(retryT); if(!want)return;
+  const u=iu.value.trim().replace(/^@/,'').replace(/^https?:\/\/(www\.)?tiktok\.com\/@/,'').split(/[/?]/)[0], k=ik.value.trim();
+  if(!u){status('Kullanıcı adını yaz.');want=false;return;}
+  const q=new URLSearchParams({uniqueId:u}); if(k)q.set(k.split('.').length===3?'jwtKey':'apiKey',k);
+  status('Bağlanıyor…'); gotData=false;
+  try{ws=new WebSocket(WS_BASE+(WS_BASE.includes('?')?'&':'?')+q);}catch(e){status('Bağlantı kurulamadı.');return;}
+  const me=ws;
+  const up=()=>{if(ws!==me||live||me.readyState!==1)return;status('@'+u+' yayınına bağlanıldı ✓',true);setLive(true);};
+  me.onopen=()=>{status('Yayın aranıyor…');setTimeout(up,2000);};
+  me.onmessage=async e=>{let t=e.data; if(t instanceof Blob)t=await t.text();
+    if(typeof t!=='string')return; let m; try{m=JSON.parse(t);}catch(err){if(!gotData)status('Sunucudan anlaşılmayan veri geldi.');return;} gotData=true; up(); frame(m);};
+  me.onclose=e=>{ if(ws!==me)return; ws=null; const was=live; live=false; document.body.classList.remove('live');
+    if(!want)return;
+    const t=CLOSE[e.code]||(was?'Bağlantı koptu.':'Bağlanılamadı.'+(k?'':' API anahtarı gerekebilir.'));
+    if(STOP.has(e.code)){want=false;status(t);setupEl.classList.remove('hide');return;}
+    const wait=e.code===4404?15000:e.code===4429?30000:4000;
+    status(t+' Tekrar deneniyor…'); if(!was&&e.code!==4555)setupEl.classList.remove('hide');
+    retryT=setTimeout(connect,wait);};
+}
+function disconnect(){want=false;clearTimeout(retryT);const w=ws;ws=null;live=false;document.body.classList.remove('live');try{w&&w.close(1000);}catch(e){}}
+iu.value=P.get('u')||store.get('ks_user'); ik.value=store.get('ks_key');
+let lock=null;
+async function awake(){try{if(navigator.wakeLock&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null;});}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){awake();if(want&&!ws)connect();}});
+function goFull(){try{const el=document.documentElement;if(!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});}catch(e){}}
+document.getElementById('bGo').onclick=()=>{store.set('ks_user',iu.value.trim());store.set('ks_key',ik.value.trim());disconnect();want=true;awake();goFull();connect();};
+document.getElementById('bDemo').onclick=()=>{disconnect();setAuto(true);status('Demo modu',true);setupEl.classList.add('hide');awake();goFull();};
+document.getElementById('bPanel').onclick=()=>{setupEl.classList.add('hide');document.getElementById('panel').classList.add('open');};
+{let hold=0;const cvs=document.getElementById('hud')||document.getElementById('c')||document.body;
+ const up=()=>clearTimeout(hold);
+ cvs.addEventListener('pointerdown',()=>{clearTimeout(hold);hold=setTimeout(()=>{document.getElementById('panel').classList.remove('open');setupEl.classList.remove('hide');},1000);});
+ for(const ev of ['pointerup','pointercancel','pointerleave'])cvs.addEventListener(ev,up);
+ cvs.addEventListener('contextmenu',e=>e.preventDefault());}
+try{const sv=JSON.parse(localStorage.getItem('ks_xp_bilgi')||'[]');for(const [u,x] of sv)LV.xp.set(u,x);}catch(e){}
+setInterval(()=>{if(!live)return;try{const top=[...LV.xp.entries()].sort((a,b)=>b[1]-a[1]).slice(0,500);localStorage.setItem('ks_xp_bilgi',JSON.stringify(top));}catch(e){}},20000);
+
+/* ================= TEST PANELİ + OTO DEMO ================= */
+const me='sen';
+// demo modunda (sunucu yokken) seviye puanı yerelde işler
+const ev={gift:(u,d,n)=>{LV.add(u,d*10);onGift(u,d,n);},like:(u,c)=>{LV.add(u,Math.min(c,50)*.2);onLike(u,c);},chat:(u,x)=>{LV.chat(u);onChat(u,x);},follow:u=>{LV.add(u,30);onFollow(u);},share:u=>{LV.add(u,40);onShare(u);}};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>ev.chat(me,LET[+b.dataset.a]));
+document.querySelectorAll('[data-d]').forEach(b=>{const im=document.createElement('img');im.src=ICON[giftKey(b.dataset.n)].toDataURL();im.style.cssText='width:26px;height:26px;display:block;margin:0 auto 2px';b.prepend(im);b.onclick=()=>ev.gift(me,+b.dataset.d,b.dataset.n);});
+document.getElementById('bLike').onclick=()=>ev.like(me,100);
+document.getElementById('bFollow').onclick=()=>ev.follow(me);
+document.getElementById('bShare').onclick=()=>ev.share(me);
+document.getElementById('bSkip').onclick=()=>{if(state==='ask')t=CFG.answerSec+extra;else if(state==='reveal')t=CFG.revealSec;};
+document.getElementById('bReset').onclick=()=>{users.clear();qNo=0;nextQuestion();};
+document.getElementById('bClose').onclick=()=>document.getElementById('panel').classList.remove('open');
+document.getElementById('tog').onclick=()=>document.getElementById('panel').classList.toggle('open');
+const NAMES=['ahmet_34','zeynep.k','mert07','elifcik','burak_tr','selin99','emreee','aylin.d','kaan_42','deniz.x','hakan55','irem_','ozan.tv','yusuf61','nisa.b','can_06','ece.m','berk34'];
+const skill=new Map(NAMES.map((n,i)=>[n,.35+((i*37)%50)/100]));
+let auto=null;const bAuto=document.getElementById('bAuto');
+function setAuto(on){clearInterval(auto);auto=null;bAuto.textContent='🤖 Oto: '+(on?'AÇIK':'KAPALI');
+  if(on)auto=setInterval(()=>{const u=NAMES[R()*NAMES.length|0],r=R();
+    if(state==='ask'&&!answers.has(u)&&R()<.55){const ok=R()<skill.get(u);let c=q.correct;if(!ok){const w=[0,1,2,3].filter(i=>i!==q.correct&&!hidden.includes(i));c=w[R()*w.length|0];}ev.chat(u,LET[c]);return;}
+    if(r<.45)ev.like(u,5+R()*20|0);else if(r<.62)ev.gift(u,1,'Gül');else if(r<.68)ev.gift(u,5,'Parmak Kalp');
+    else if(r<.7)ev.gift(u,30,'Donut');else if(r<.708)ev.gift(u,100,'Konfeti');else if(r<.711)ev.gift(u,1000,'Galaksi');},330);}
+bAuto.onclick=()=>setAuto(!auto);
+setAuto(P.get('demo')!=='0');
+window.__step=sec=>{for(let i=0;i<sec*60;i++)update(1/60);return {state,qNo,round,users:users.size,ans:answers.size};};
+Object.assign(window,{__frame:frame,onGift,onLike,onChat,onFollow,onShare});
+}
+</script>
+</body>
+</html>
