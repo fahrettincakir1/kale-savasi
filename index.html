@@ -758,7 +758,7 @@ function handle(type,d){
   if(!d)return; type=String(type||'');
   if(/Gift/i.test(type)){
     const g=d.giftDetails||d.gift||d.extendedGiftInfo||{}, u=uname(d.user);
-    const dia=+(g.diamondCount??d.diamondCount??1)||1, name=g.giftName||g.name||d.giftName||'Hediye', img=imgOf(g.icon||g.image)||d.giftPictureUrl||'';
+    const dia=+(g.diamondCount??d.diamondCount??1)||1, name=g.giftName||g.name||d.giftName||'Hediye', img=imgOf(g.giftImage||g.icon||g.image||(d.extendedGiftInfo&&(d.extendedGiftInfo.image||d.extendedGiftInfo.icon)))||d.giftPictureUrl||'';
     const rc=Math.max(1,+(d.repeatCount??1)||1), isCombo=(g.giftType??d.giftType)==1||g.combo===true, end=+(d.repeatEnd??0)===1||d.repeatEnd===true;
     let n=rc;
     if(isCombo){const k=u+'|'+(d.giftId??name)+'|'+(d.groupId??''), prev=combo.get(k)||0; n=Math.max(0,rc-prev); if(end)combo.delete(k); else combo.set(k,rc); if(combo.size>400)combo.clear();}
